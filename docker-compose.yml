@@ -1,36 +1,66 @@
 services:
-  db:
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - app
+    volumes:
+      - formengine_storage:/var/www/html/storage
+    expose:
+      - "80"
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      APP_NAME: ${APP_NAME:-Form Engine}
+      APP_ENV: ${APP_ENV:-production}
+      APP_KEY: ${APP_KEY:?APP_KEY is required}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
+      APP_URL: ${APP_URL:-https://desa-sm.dvlpid.my.id}
+      LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-formengine}
+      DB_USERNAME: ${DB_USERNAME:-formengine}
+      DB_PASSWORD: ${DB_PASSWORD:-formengine_secret_change_me}
+      SESSION_DRIVER: ${SESSION_DRIVER:-file}
+      CACHE_STORE: ${CACHE_STORE:-file}
+      QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
+      FILESYSTEM_DISK: ${FILESYSTEM_DISK:-local}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://desa-sm.dvlpid.my.id/auth/google/callback}
+    volumes:
+      - formengine_storage:/var/www/html/storage
+
+  mysql:
     image: mysql:8.0
-    container_name: formengine_db
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-formengine}
       MYSQL_USER: ${DB_USERNAME:-formengine}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-secret}
-    ports:
-      - "${DB_PORT:-3308}:3306"
+      MYSQL_PASSWORD: ${DB_PASSWORD:-formengine_secret_change_me}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-formengine_root_change_me}
     volumes:
-      - db_data:/var/lib/mysql
+      - formengine_mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-secret}"]
-      interval: 3s
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
       timeout: 5s
-      retries: 15
-
-  phpmyadmin:
-    image: phpmyadmin/phpmyadmin:latest
-    container_name: formengine_phpmyadmin
-    restart: unless-stopped
-    environment:
-      PMA_HOST: db
-      PMA_PORT: 3306
-      PMA_ARBITRARY: 1
-    ports:
-      - "${PHPMYADMIN_PORT:-8085}:80"
-    depends_on:
-      db:
-        condition: service_healthy
+      retries: 10
+      start_period: 20s
 
 volumes:
-  db_data:
+  formengine_mysql_data:
+  formengine_storage:

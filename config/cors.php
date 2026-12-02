@@ -19,7 +19,12 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*','http://localhost:9000','https://desa.dvlp.asia'],
+    'allowed_origins' => array_filter([
+        env('APP_URL'),
+        'https://desa-sm.dvlpid.my.id',
+        'http://localhost:9000',
+        '*',
+    ]),
 
     'allowed_origins_patterns' => ['*'],
 
